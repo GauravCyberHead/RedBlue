@@ -1,0 +1,67 @@
+MODEL_PATH = os.path.join("app", "model-dir", "GradientBoosting_model.joblib")
+try:
+    pack = joblib.load(MODEL_PATH)
+    clf = pack['clf']
+    hv = pack['hv']
+    le = pack['label_encoder']
+    print(f"✅ Model loaded successfully from {MODEL_PATH}")
+except Exception as e:
+    raise RuntimeError(f"❌ Failed to load model: {e}")
+
+
+class URLItem(BaseModel):
+    url: str
+
+
+@app.post("/predict")
+def predict(item: URLItem):
+    url = item.url.strip()
+
+    # Feature extraction
+    X_hash = hv.transform([url])
+    X_lex = csr_matrix([list(lexical_features(url).values())])
+    X = hstack([X_hash, X_lex])
+
+    # Prediction
+    pred = clf.predict(X)[0]
+    pred_label = le.inverse_transform([pred])[0]
+
+    if hasattr(clf, "predict_proba"):
+        probs = clf.predict_proba(X)[0]
+        prob_dict = {label: float(p) for label, p in zip(le.classes_, probs)}
+    else:
+        prob_dict = {"note": "Model does not support probability output"}
+
+    result = {
+        "url": url,
+        "predicted_class": pred_label,
+        "class_probabilities": prob_dict,
+    }
+
+    # Store in MongoDB
+    try:
+        insert_res = scans_collection.insert_one(result)
+        result["_id"] = str(insert_res.inserted_id)  # ✅ Convert ObjectId
+        print(f"✅ Stored result in MongoDB: {url}")
+    except Exception as e:
+        print(f"❌ MongoDB insert failed: {e}")
+
+    return result
+    
+    
+
+i want this logic inside the main.py as a API and when i call it from the frontend it will return the malicious URL or not based on the other factors that the model have been trained upto for that i also have .joblib file based on that provide me appropriate implemtning this API inside my existing main.py without breaking the other logic and other components , 
+
+
+
+
+
+
+
+
+
+
+after that provide me the corresponding modification to the entire frontedn code as well if possible is there any technology or methiodlogy which might have more than the training and testing accuracy , f1 score and the other major factore which might plays crucial role inside the malicious URL detection , also that need to be provided.
+
+
+
